@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class AsteroidController : MonoBehaviour, IDamageable
@@ -12,6 +13,7 @@ public class AsteroidController : MonoBehaviour, IDamageable
     
     BaseHealth baseHealth;
 
+    Color originalColor;
     Vector3 velocity;
     float spinSpeed;
     Vector3 spinAxis;
@@ -28,6 +30,7 @@ public class AsteroidController : MonoBehaviour, IDamageable
     void Start()
 {
     asteroidCollider = GetComponent<Collider>();
+    originalColor = GetComponent<Renderer>().material.color;
     baseHealth = BaseHealth.Instance;
 
     if (baseHealth != null)
@@ -70,11 +73,30 @@ public class AsteroidController : MonoBehaviour, IDamageable
         }
     }
 
+    // briefly tint the asteroid so hits are easy to see
+    IEnumerator Flash()
+    {
+        var material = GetComponent<Renderer>().material;
+        material.color = new Color(1f, 0.3f, 0.1f);
+        yield return new WaitForSeconds(0.1f);
+        material.color = originalColor;
+    }
+
     public void Hit(float damage, Vector3 point)
     {
+        if (health <= 0f) return; // both guns can hit in the same frame
+
         health -= damage;
-        if (health <= 0f)
+        HitEffect.Burst(point, 6, 0.25f, 8f);
+
+        if (health > 0f)
         {
+            StopAllCoroutines();
+            StartCoroutine(Flash());
+        }
+        else
+        {
+            HitEffect.Burst(transform.position, 25, 0.7f, 14f);
             if (AsteroidManager.Instance != null)
             {
                 AsteroidManager.Instance.RegisterAsteroidDestroyed();
