@@ -88,7 +88,8 @@ public class TurretController : MonoBehaviour
     {
         yaw += delta.x * sensitivity;
         pitch = Mathf.Clamp(pitch - delta.y * sensitivity, minPitch, maxPitch);
-        yaw = Mathf.Clamp(yaw, startYaw - yawLimit, startYaw + yawLimit);
+        if (yawLimit < 180f) // 180 or more means no limit
+            yaw = Mathf.Clamp(yaw, startYaw - yawLimit, startYaw + yawLimit);
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         if (head != null) head.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
