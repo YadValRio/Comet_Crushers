@@ -19,8 +19,8 @@ public class TurretController : MonoBehaviour
     public float yawLimit = 180f;           // total +/- from start heading (180 = free spin)
 
     [Header("Firing")]
-    public float fireRate = 6f;             // shots per second
-    public float projectileSpeed = 60f;
+    public float fireRate = 2f;             // shots per second
+    public float projectileSpeed = 35f;
     public float projectileDamage = 1f;     // per volley, split between the two guns
     public Vector3 muzzleOffset = new Vector3(0.75f, -0.45f, 2.3f); // right muzzle, relative to head
     public float aimDistance = 30f;         // where the shots meet when nothing is under the crosshair
@@ -60,6 +60,9 @@ public class TurretController : MonoBehaviour
 
     void Start()
     {
+        // added here so any turret, scene or scaffold built, can be upgraded
+        if (!TryGetComponent<TurretUpgrades>(out _)) gameObject.AddComponent<TurretUpgrades>();
+
         startYaw = yaw = transform.eulerAngles.y;
         if (!PauseMenu.IsPaused) LockCursor(true);
     }
