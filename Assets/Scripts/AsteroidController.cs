@@ -19,8 +19,9 @@ public class AsteroidController : MonoBehaviour, IDamageable
     Vector3 spinAxis;
     bool initialized;
 
-    public void Initialize(Vector3 moveVelocity, float rotationDegPerSec)
+    public void Initialize(Vector3 moveVelocity, float rotationDegPerSec, float hitPoints)
     {
+        health = hitPoints;
         velocity = moveVelocity;
         spinSpeed = rotationDegPerSec;
         spinAxis = Random.onUnitSphere;

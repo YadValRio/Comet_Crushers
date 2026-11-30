@@ -9,6 +9,8 @@ public class BaseHealth : MonoBehaviour{
 
     public float CurrentHealth { get; private set; }
 
+    DamageFlash damageFlash;
+
     void Awake()
     {
         if (Instance != null && Instance != this)
@@ -20,6 +22,9 @@ public class BaseHealth : MonoBehaviour{
 
         Instance = this;
         CurrentHealth = maxHealth;
+
+        if (!TryGetComponent(out damageFlash))
+            damageFlash = gameObject.AddComponent<DamageFlash>();
 
         if (healthSlider == null)
             healthSlider = FindFirstObjectByType<Slider>();
@@ -42,6 +47,8 @@ public class BaseHealth : MonoBehaviour{
             Debug.LogWarning("Damage must be greater than zero.", this);
             return;
         }
+
+        if (damageFlash != null) damageFlash.Play();
 
         if (CurrentHealth <= 0f) return;
 
