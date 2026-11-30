@@ -1,9 +1,12 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(-1000)]
 public class PauseMenu : MonoBehaviour
 {
+    enum Page { Main, Upgrades, HighScores }
+
     static PauseMenu instance;
 
     public static bool IsPaused => instance != null && instance.paused;
@@ -11,7 +14,7 @@ public class PauseMenu : MonoBehaviour
     public static bool BlockGameplayInput => IsPaused ||
         (instance != null && instance.inputBlockedFrame == Time.frameCount);
 
-    int currentScore;
+    Page page;
     int inputBlockedFrame = -1;
     bool paused;
     float previousTimeScale;
@@ -20,6 +23,7 @@ public class PauseMenu : MonoBehaviour
     bool previousCursorVisible;
     GUIStyle titleStyle;
     GUIStyle textStyle;
+    GUIStyle rowStyle;
     GUIStyle buttonStyle;
 
     public static void EnsureExists()
@@ -43,8 +47,9 @@ public class PauseMenu : MonoBehaviour
     {
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            if (paused) Resume();
-            else Pause();
+            if (!paused) Pause();
+            else if (page != Page.Main) page = Page.Main; // back out of a sub menu first
+            else Resume();
         }
     }
 
@@ -55,14 +60,13 @@ public class PauseMenu : MonoBehaviour
         previousCursorLock = Cursor.lockState;
         previousCursorVisible = Cursor.visible;
         paused = true;
+        page = Page.Main;
 
         inputBlockedFrame = Time.frameCount;
         Time.timeScale = 0f;
         AudioListener.pause = true;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        if (AsteroidManager.Instance != null) 
-        currentScore = AsteroidManager.Instance.AsteroidsDestroyed;
     }
 
     public void Resume()
@@ -70,6 +74,35 @@ public class PauseMenu : MonoBehaviour
         if (!paused) return;
         RestoreGameState();
         inputBlockedFrame = Time.frameCount;
+
+        // go straight back to aiming (the editor frees the cursor on Esc)
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    static int CurrentScore =>
+        AsteroidManager.Instance != null ? AsteroidManager.Instance.AsteroidsDestroyed : 0;
+
+    void Restart()
+    {
+        HighScores.Add(CurrentScore);
+        Resume();
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    void Quit()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
+    // covers the Quit button, closing the window and leaving play mode
+    void OnApplicationQuit()
+    {
+        HighScores.Add(CurrentScore);
     }
 
     void RestoreGameState()
@@ -98,6 +131,7 @@ public class PauseMenu : MonoBehaviour
             titleStyle.normal.textColor = Color.white;
             textStyle = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter };
             textStyle.normal.textColor = Color.white;
+            rowStyle = new GUIStyle(textStyle) { alignment = TextAnchor.MiddleLeft };
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 20 };
         }
 
@@ -116,30 +150,90 @@ public class PauseMenu : MonoBehaviour
         GUI.color = Color.white;
         GUI.backgroundColor = new Color(.25f, .4f, .6f);
 
-        GUILayout.BeginArea(new Rect(-260f, -300f, 520f, 600f), GUI.skin.box);
-        GUILayout.Space(18f);
-        GUILayout.Label("PAUSED", titleStyle);
-        GUILayout.Label($"Asteroids destroyed this run: {currentScore}", textStyle);
-        GUILayout.Space(16f);
+        // fixed rects, so switching pages mid-frame cannot upset GUILayout
+        GUI.Box(new Rect(-260f, -300f, 520f, 600f), GUIContent.none);
+        switch (page)
+        {
+            case Page.Upgrades: DrawUpgrades(); break;
+            case Page.HighScores: DrawHighScores(); break;
+            default: DrawMain(); break;
+        }
 
-        // placeholder buttons, esc resumes the game
-        GUILayout.Button("Resume", buttonStyle, GUILayout.Height(52f));
-        GUILayout.Space(10f);
-
-        GUILayout.Button("Restart", buttonStyle, GUILayout.Height(52f));
-        GUILayout.Space(10f);
-
-        GUILayout.Button("Highscores", buttonStyle, GUILayout.Height(52f));
-        GUILayout.Space(10f);
-
-        GUILayout.Button("Quit", buttonStyle, GUILayout.Height(52f));
-        GUILayout.FlexibleSpace();
-
-        GUILayout.Label("Esc to resume", textStyle);
-        GUILayout.Space(14f);
-        GUILayout.EndArea();
         GUI.matrix = oldMatrix;
         GUI.color = oldColor;
         GUI.backgroundColor = oldBackground;
+    }
+
+    void DrawMain()
+    {
+        Text(-282f, "PAUSED", titleStyle);
+        Text(-230f, $"Asteroids destroyed this run: {CurrentScore}", textStyle);
+
+        if (MenuButton(-170f, "Resume")) Resume();
+        if (MenuButton(-108f, "Upgrades")) page = Page.Upgrades;
+        if (MenuButton(-46f, "High Scores")) page = Page.HighScores;
+        if (MenuButton(16f, "Restart")) Restart();
+        if (MenuButton(78f, "Quit")) Quit();
+
+        Text(246f, "Esc to resume", textStyle);
+    }
+
+    void DrawUpgrades()
+    {
+        Text(-282f, "UPGRADES", titleStyle);
+
+        var upgrades = TurretUpgrades.Instance;
+        if (upgrades == null)
+        {
+            Text(-170f, "No turret to upgrade", textStyle);
+        }
+        else
+        {
+            Text(-230f, $"Credits: {upgrades.Credits}", textStyle);
+
+            float y = -180f;
+            foreach (var upgrade in upgrades.All)
+            {
+                GUI.Label(new Rect(-220f, y, 270f, 28f),
+                    $"{upgrade.Name}  (Lv {upgrade.Level}/{upgrade.MaxLevel})", rowStyle);
+                string value = upgrade.Maxed ? $"{upgrade.Value}" : $"{upgrade.Value}  >  {upgrade.NextValue}";
+                GUI.Label(new Rect(-220f, y + 30f, 270f, 28f), value, rowStyle);
+
+                GUI.enabled = upgrades.CanBuy(upgrade);
+                string label = upgrade.Maxed ? "MAX" : $"Buy ({upgrade.Cost})";
+                if (GUI.Button(new Rect(70f, y + 4f, 150f, 50f), label, buttonStyle))
+                    upgrades.TryBuy(upgrade);
+                GUI.enabled = true;
+
+                y += 90f;
+            }
+        }
+
+        if (MenuButton(160f, "Back")) page = Page.Main;
+        Text(246f, "Destroy asteroids to earn credits", textStyle);
+    }
+
+    void DrawHighScores()
+    {
+        Text(-282f, "HIGH SCORES", titleStyle);
+        Text(-230f, "Asteroids destroyed", textStyle);
+
+        var scores = HighScores.Load();
+        if (scores.Count == 0) Text(-170f, "No finished runs yet", textStyle);
+        for (int i = 0; i < scores.Count; i++)
+            Text(-170f + i * 40f, $"{i + 1}.   {scores[i]}", textStyle);
+
+        if (MenuButton(160f, "Back")) page = Page.Main;
+    }
+
+    // a line of centred text across the panel
+    static void Text(float y, string text, GUIStyle style)
+    {
+        GUI.Label(new Rect(-250f, y, 500f, 44f), text, style);
+    }
+
+    bool MenuButton(float y, string label)
+    {
+        return GUI.Button(new Rect(-180f, y, 360f, 52f), label, buttonStyle);
     }
 }

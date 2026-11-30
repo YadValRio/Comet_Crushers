@@ -30,7 +30,7 @@ Phase 4 build order. Each item should be playable and committed on its own.
 - [x] **T3 Firing:** fire button spawns a projectile along the aim direction, with a fire-rate cooldown, projectile lifetime, and a crosshair.
 - [x] **T4 Hit hook:** projectile collision calls a shared `IDamageable`/`Hit()` interface, so Yadiel's asteroids and Wayne's effects plug in without edits to turret code.
 - [ ] **T5 Integration:** pull teammates' work, resolve conflicts, wire turret into the main scene, fix bugs found in testing.
-- [ ] **T6 Stretch (Nov 30):** upgrades (fire rate, damage) hooked to score.
+- [x] **T6 Stretch (Nov 30):** upgrades (fire rate, damage, shot speed) bought from the pause menu.
 - [ ] **T7 Write-up:** Daniel's bullet for the Deliverable 2 PDF (see Progress log).
 
 ## Open questions
@@ -47,3 +47,4 @@ Phase 4 build order. Each item should be playable and committed on its own.
 - 2026-11-09 note: the working tree shows `Assets/Editor/HubForceResolve.cs` deleted and a `SENTIS_ANALYTICS_ENABLED` define added in `ProjectSettings.asset`. Unity Hub injects a self-deleting helper script on import, so this is expected. Don't commit it unless the team wants it.
 - 2026-11-09: Wrote `Assets/Scripts/`: `TurretController` (mouse aim + fire + crosshair), `Projectile`, `IDamageable`, `TestTarget`, `SceneScaffold`. `SceneScaffold` builds ground/base/turret/targets at Play time only when the scene has no `TurretController`, so the saved scene is untouched. T1-T4 are written but not yet play-tested. Next: click the Unity window so it imports the scripts, check the Console, press Play.
 - 2026-11-09: T1-T4 play-tested in Unity by Daniel: aim, fire, crosshair, hits on test targets all work. Committed. Remaining: T5 integration (blocked until teammates push), T7 PDF line.
+- 2026-11-30: Added `TurretUpgrades` (10 credits per asteroid, bought from a new Upgrades page) and `HighScores` (top 5 in PlayerPrefs). Pause menu buttons now work: Resume, Upgrades, High Scores, Restart, Quit. Base turret slowed to 2 shots/sec and shot speed 35. There is still no game-over when base health hits 0, so scores are saved on Restart or Quit.
