@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Player turret: mouse aims (yaw on this object, pitch on <see cref="head"/>),
-/// left mouse fires. The camera is a child of <see cref="head"/> so the player
+/// left mouse or space fires. The camera is a child of <see cref="head"/> so the player
 /// sees from the turret's perspective. Esc opens the pause menu.
 /// </summary>
 public class TurretController : MonoBehaviour
@@ -82,7 +82,8 @@ public class TurretController : MonoBehaviour
 
         Aim(mouse.delta.ReadValue());
 
-        if (mouse.leftButton.isPressed && Time.time >= nextFireTime)
+        bool spaceHeld = Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+        if ((mouse.leftButton.isPressed || spaceHeld) && Time.time >= nextFireTime)
         {
             nextFireTime = Time.time + 1f / fireRate;
             Fire();
