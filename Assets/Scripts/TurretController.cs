@@ -21,7 +21,9 @@ public class TurretController : MonoBehaviour
     [Header("Firing")]
     public float fireRate = 6f;             // shots per second
     public float projectileSpeed = 60f;
-    public float projectileDamage = 1f;
+    public float projectileDamage = 1f;     // per volley, split between the two guns
+    public Vector3 muzzleOffset = new Vector3(0.75f, -0.45f, 2.3f); // right muzzle, relative to head
+    public float aimDistance = 30f;         // where the shots meet when nothing is under the crosshair
 
     float yaw, pitch, nextFireTime, startYaw;
 
@@ -102,11 +104,33 @@ public class TurretController : MonoBehaviour
         }
 
         Transform aim = aimCamera != null ? aimCamera.transform : head;
-        Vector3 spawn = aim.position + aim.forward * 1.5f;   // shots travel along the crosshair line
+        Vector3 target = AimPoint(aim);
+
+        // one shot from each muzzle, both heading for the crosshair
+        SpawnProjectile(new Vector3(-muzzleOffset.x, muzzleOffset.y, muzzleOffset.z), target);
+        SpawnProjectile(muzzleOffset, target);
+    }
+
+    // the asteroid under the crosshair, or a point straight ahead
+    Vector3 AimPoint(Transform aim)
+    {
+        float distance = float.MaxValue;
+        foreach (var hit in Physics.RaycastAll(aim.position, aim.forward, 200f))
+        {
+            if (hit.distance < distance && hit.collider.GetComponentInParent<IDamageable>() != null)
+                distance = hit.distance;
+        }
+        if (distance == float.MaxValue) distance = aimDistance;
+        return aim.position + aim.forward * distance;
+    }
+
+    void SpawnProjectile(Vector3 offset, Vector3 target)
+    {
+        Vector3 spawn = head.TransformPoint(offset);
 
         var shot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         shot.name = "Projectile";
-        shot.transform.SetPositionAndRotation(spawn, aim.rotation);
+        shot.transform.SetPositionAndRotation(spawn, Quaternion.LookRotation(target - spawn));
         shot.transform.localScale = Vector3.one * 0.25f;
         var r = shot.GetComponent<Renderer>();
         if (r != null) r.material.color = new Color(1f, 0.85f, 0.2f);
@@ -114,7 +138,7 @@ public class TurretController : MonoBehaviour
         shot.AddComponent<Rigidbody>();
         var p = shot.AddComponent<Projectile>();
         p.speed = projectileSpeed;
-        p.damage = projectileDamage;
+        p.damage = projectileDamage * 0.5f;
     }
 
     static void LockCursor(bool locked)

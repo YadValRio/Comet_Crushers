@@ -15,6 +15,11 @@ public class Projectile : MonoBehaviour
 
     void Awake()
     {
+        // shots pass through each other and are skipped by aiming raycasts
+        const int ignoreRaycastLayer = 2;
+        gameObject.layer = ignoreRaycastLayer;
+        Physics.IgnoreLayerCollision(ignoreRaycastLayer, ignoreRaycastLayer);
+
         rb = GetComponent<Rigidbody>();
         rb.useGravity = false;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
