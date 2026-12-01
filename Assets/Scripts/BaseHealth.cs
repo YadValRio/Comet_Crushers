@@ -40,24 +40,25 @@ public class BaseHealth : MonoBehaviour{
         healthSlider.value = CurrentHealth;
     }
 
-    public void TakeDamage(float amount)
+   public void TakeDamage(float amount){
+    if (amount <= 0f)
     {
-        if (amount <= 0f)
-        {
-            Debug.LogWarning("Damage must be greater than zero.", this);
-            return;
-        }
-
-        if (damageFlash != null) damageFlash.Play();
-
-        if (CurrentHealth <= 0f) return;
-
-        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
-        
-
-        if (healthSlider != null)
-            healthSlider.value = CurrentHealth;
+        Debug.LogWarning("Damage must be greater than zero.", this);
+        return;
     }
+
+    if (CurrentHealth <= 0f) return;
+
+    if (damageFlash != null) damageFlash.Play();
+
+    CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
+
+    if (healthSlider != null)
+        healthSlider.value = CurrentHealth;
+
+    if (CurrentHealth <= 0f)
+        PauseMenu.EndGame();
+}
 
     void OnDestroy()
     {

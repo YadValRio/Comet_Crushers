@@ -17,6 +17,8 @@ public class PauseMenu : MonoBehaviour
     Page page;
     int inputBlockedFrame = -1;
     bool paused;
+    bool gameOver;
+    bool scoreSaved;
     float previousTimeScale;
     bool previousAudioPause;
     CursorLockMode previousCursorLock;
@@ -32,6 +34,11 @@ public class PauseMenu : MonoBehaviour
         if (UnityEngine.Object.FindAnyObjectByType<PauseMenu>() != null) return;
         new GameObject("Pause Menu").AddComponent<PauseMenu>();
     }
+ 
+    public static void EndGame(){
+    EnsureExists();
+    instance.ShowGameOver();
+}
 
     void Awake()
     {
@@ -45,6 +52,8 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
+        if (gameOver) return;//prevents user from resuming once game over has been reached
+
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (!paused) Pause();
@@ -55,18 +64,8 @@ public class PauseMenu : MonoBehaviour
 
     void Pause()
     {
-        previousTimeScale = Time.timeScale;
-        previousAudioPause = AudioListener.pause;
-        previousCursorLock = Cursor.lockState;
-        previousCursorVisible = Cursor.visible;
-        paused = true;
         page = Page.Main;
-
-        inputBlockedFrame = Time.frameCount;
-        Time.timeScale = 0f;
-        AudioListener.pause = true;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        StopGame();
     }
 
     public void Resume()
@@ -85,7 +84,7 @@ public class PauseMenu : MonoBehaviour
 
     void Restart()
     {
-        HighScores.Add(CurrentScore);
+        SaveCurrentScoreOnce();
         Resume();
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
@@ -102,7 +101,7 @@ public class PauseMenu : MonoBehaviour
     // covers the Quit button, closing the window and leaving play mode
     void OnApplicationQuit()
     {
-        HighScores.Add(CurrentScore);
+         SaveCurrentScoreOnce();
     }
 
     void RestoreGameState()
@@ -152,17 +151,33 @@ public class PauseMenu : MonoBehaviour
 
         // fixed rects, so switching pages mid-frame cannot upset GUILayout
         GUI.Box(new Rect(-260f, -300f, 520f, 600f), GUIContent.none);
-        switch (page)
+        if (gameOver){
+        DrawGameOver();
+        }
+        else
         {
-            case Page.Upgrades: DrawUpgrades(); break;
-            case Page.HighScores: DrawHighScores(); break;
-            default: DrawMain(); break;
+            switch (page)
+            {
+                case Page.Upgrades: DrawUpgrades(); break;
+                case Page.HighScores: DrawHighScores(); break;
+                default: DrawMain(); break;
+            }
         }
 
         GUI.matrix = oldMatrix;
         GUI.color = oldColor;
         GUI.backgroundColor = oldBackground;
     }
+    
+    void DrawGameOver(){
+    Text(-230f, "GAME OVER", titleStyle);
+    Text(-160f, $"Asteroids destroyed: {CurrentScore}", textStyle);
+
+    if (MenuButton(-70f, "Restart")) Restart();
+    if (MenuButton(2f, "Quit")) Quit();
+
+    Text(246f, "The base was destroyed", textStyle);
+}
 
     void DrawMain()
     {
@@ -236,4 +251,37 @@ public class PauseMenu : MonoBehaviour
     {
         return GUI.Button(new Rect(-180f, y, 360f, 52f), label, buttonStyle);
     }
+
+    void ShowGameOver()
+{
+    if (gameOver) return;
+
+    gameOver = true;
+    page = Page.Main;
+    StopGame();
+    SaveCurrentScoreOnce();
+}
+
+void StopGame()
+{
+    previousTimeScale = Time.timeScale;
+    previousAudioPause = AudioListener.pause;
+    previousCursorLock = Cursor.lockState;
+    previousCursorVisible = Cursor.visible;
+
+    paused = true;
+    inputBlockedFrame = Time.frameCount;
+    Time.timeScale = 0f;
+    AudioListener.pause = true;
+    Cursor.lockState = CursorLockMode.None;
+    Cursor.visible = true;
+}
+
+void SaveCurrentScoreOnce()
+{
+    if (scoreSaved) return;
+
+    HighScores.Add(CurrentScore);
+    scoreSaved = true;
+}
 }
